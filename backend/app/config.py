@@ -2,13 +2,17 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+        env_file=Path(__file__).resolve().parent.parent / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
     )
 
     # Database
@@ -25,7 +29,12 @@ class Settings(BaseSettings):
 
     # Collectors
     reddit_user_agent: str = "fashion-intelligence-engine/0.1"
-    enable_live_collectors: bool = False
+    # Default to live collection for the free-data workflow. Collectors will
+    # fall back to bundled sample signals if a source is unavailable.
+    enable_live_collectors: bool = Field(
+        default=True,
+        validation_alias=AliasChoices("ENABLE_LIVE_COLLECTORS", "enable_live_collectors"),
+    )
 
     # App
     log_level: str = "INFO"
