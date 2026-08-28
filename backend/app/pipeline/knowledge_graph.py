@@ -5,6 +5,7 @@ pattern). Edges encode co-occurrence strength within individual signals. The
 graph is rebuilt from the full corpus each run (deterministic, no double-count)
 which is appropriate for a daily batch over this volume.
 """
+
 from __future__ import annotations
 
 import itertools
@@ -90,10 +91,15 @@ def rebuild_graph(db: Session) -> dict[str, int]:
         weight = round(min(1.0, co / denom), 4)
         # store both directions for easy neighbor queries
         for s, t in ((src, tgt), (tgt, src)):
-            db.add(KnowledgeGraphEdge(
-                source_id=s.id, target_id=t.id,
-                cooccurrence_count=co, weight=weight, updated_at=now,
-            ))
+            db.add(
+                KnowledgeGraphEdge(
+                    source_id=s.id,
+                    target_id=t.id,
+                    cooccurrence_count=co,
+                    weight=weight,
+                    updated_at=now,
+                )
+            )
             edges += 1
 
     db.commit()

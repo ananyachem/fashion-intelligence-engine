@@ -1,12 +1,17 @@
 """Google Trends collector via pytrends (unofficial)."""
+
 from __future__ import annotations
 
 from app.collectors.base import BaseCollector, RawSignalDict
 from app.collectors.sample_data import GOOGLE_TRENDS, build
 
 SEED_TERMS = [
-    "coquette outfit", "old money aesthetic", "butter yellow dress",
-    "balletcore", "quiet luxury", "tomato girl",
+    "coquette outfit",
+    "old money aesthetic",
+    "butter yellow dress",
+    "balletcore",
+    "quiet luxury",
+    "tomato girl",
 ]
 
 
@@ -33,11 +38,13 @@ class GoogleTrendsCollector(BaseCollector):
                 latest = float(series.iloc[-1])
                 baseline = float(series.iloc[: max(1, len(series) // 2)].mean()) or 1.0
                 growth = round((latest - baseline) / baseline * 100, 1)
-                signals.append(self.make_signal(
-                    signal_text=term,
-                    engagement_metrics={"search_volume": latest, "growth": growth},
-                    metadata={"region": "US"},
-                ))
+                signals.append(
+                    self.make_signal(
+                        signal_text=term,
+                        engagement_metrics={"search_volume": latest, "growth": growth},
+                        metadata={"region": "US"},
+                    )
+                )
         if not signals:
             raise RuntimeError("pytrends returned no data")
         return signals

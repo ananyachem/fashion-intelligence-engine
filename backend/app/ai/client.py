@@ -4,6 +4,7 @@ If no API key is configured the methods raise ``AINotAvailable`` so callers can
 switch to their deterministic heuristic implementation. This keeps the entire
 pipeline runnable offline while remaining a drop-in upgrade when a key is set.
 """
+
 from __future__ import annotations
 
 import json
@@ -34,7 +35,9 @@ class AIClient:
                 log.warning("OpenAI client init failed: %s", exc)
                 self.enabled = False
 
-    def complete_json(self, system: str, user: str, max_tokens: int = 900) -> dict[str, Any]:
+    def complete_json(
+        self, system: str, user: str, max_tokens: int = 900
+    ) -> dict[str, Any]:
         """Return a parsed JSON object from the model. Raises AINotAvailable."""
         if not self.enabled or self._client is None:
             raise AINotAvailable("OpenAI not configured")

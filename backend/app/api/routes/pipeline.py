@@ -1,4 +1,5 @@
 """Pipeline control + dashboard overview endpoints."""
+
 from __future__ import annotations
 
 from datetime import timedelta
@@ -52,15 +53,19 @@ def overview(db: Session = Depends(get_db)):
     total_signals = db.scalar(select(func.count(RawSignal.id))) or 0
     normalized = db.scalar(select(func.count(FashionSignal.id))) or 0
 
-    emerging = db.scalar(
-        select(func.count(TrendScore.id)).where(
-            TrendScore.trend_stage.in_(["early", "rising"])
+    emerging = (
+        db.scalar(
+            select(func.count(TrendScore.id)).where(
+                TrendScore.trend_stage.in_(["early", "rising"])
+            )
         )
-    ) or 0
+        or 0
+    )
 
-    # fastest growing categories (by avg trend score of product-level trends)
+    # fastest growing categories (exclude "unknown" for clarity)
     cat_rows = db.execute(
         select(FashionSignal.category, func.count(FashionSignal.id))
+        .where(FashionSignal.category != "unknown")
         .group_by(FashionSignal.category)
         .order_by(func.count(FashionSignal.id).desc())
         .limit(5)
@@ -123,8 +128,9 @@ def trend_velocity(
     """Daily signal counts over time (trend velocity chart)."""
     since = utcnow() - timedelta(days=days)
     rows = db.execute(
-        select(FashionSignal.timestamp, FashionSignal.engagement_score)
-        .where(FashionSignal.timestamp >= since)
+        select(FashionSignal.timestamp, FashionSignal.engagement_score).where(
+            FashionSignal.timestamp >= since
+        )
     ).all()
     buckets: dict[str, dict] = {}
     for ts, eng in rows:

@@ -1,4 +1,5 @@
 """Trend scores per graph node / level (Phase 5)."""
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -20,8 +21,12 @@ class TrendScore(Base):
     node_id: Mapped[str | None] = mapped_column(
         ForeignKey("knowledge_graph_nodes.id"), nullable=True, index=True
     )
-    level: Mapped[str] = mapped_column(String(20), index=True)  # product/color/.../cluster
-    label: Mapped[str] = mapped_column(String(160), index=True)  # human-readable name / cluster
+    level: Mapped[str] = mapped_column(
+        String(20), index=True
+    )  # product/color/.../cluster
+    label: Mapped[str] = mapped_column(
+        String(160), index=True
+    )  # human-readable name / cluster
 
     mention_frequency: Mapped[float] = mapped_column(Float, default=0.0)
     growth_rate: Mapped[float] = mapped_column(Float, default=0.0)
@@ -34,6 +39,8 @@ class TrendScore(Base):
     trend_score: Mapped[float] = mapped_column(Float, default=0.0, index=True)
     trend_stage: Mapped[str] = mapped_column(String(20), default="early", index=True)
 
-    computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    computed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, index=True
+    )
 
     __table_args__ = (Index("ix_trend_level_score", "level", "trend_score"),)

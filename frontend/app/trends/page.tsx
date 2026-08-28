@@ -18,7 +18,10 @@ export default function TrendsPage() {
 
   return (
     <div>
-      <PageHeader title="Trends" subtitle="Velocity, growth and novelty per concept across the knowledge graph." />
+      <PageHeader
+        title="Trends"
+        subtitle="Velocity, growth and novelty per concept across the knowledge graph. All percentages are relative to the current dataset (0-100% = lowest to highest within dataset)."
+      />
       <div className="mb-4 flex flex-wrap gap-1.5">
         {LEVELS.map((l) => (
           <button
@@ -53,9 +56,9 @@ export default function TrendsPage() {
                   <span className="text-sm font-semibold tabular-nums">{t.trend_score.toFixed(2)}</span>
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
-                  <Metric label="Growth" value={pct(t.growth_rate)} />
-                  <Metric label="Engagement" value={pct(t.engagement_velocity)} />
-                  <Metric label="Novelty" value={pct(t.novelty_score)} />
+                  <Metric label="Growth" value={pct(t.growth_rate)} help="Signal velocity growth vs. previous week (relative to max in dataset)" />
+                  <Metric label="Engagement" value={pct(t.engagement_velocity)} help="Recent engagement avg relative to max in dataset" />
+                  <Metric label="Novelty" value={pct(t.novelty_score)} help="% of signals that are recent (<7 days old)" />
                 </div>
               </CardContent>
             </Card>
@@ -66,9 +69,9 @@ export default function TrendsPage() {
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+function Metric({ label, value, help }: { label: string; value: string; help?: string }) {
   return (
-    <div className="rounded-lg bg-surface py-2">
+    <div className="rounded-lg bg-surface py-2" title={help}>
       <div className="font-semibold tabular-nums">{value}</div>
       <div className="text-[10px] uppercase text-muted">{label}</div>
     </div>

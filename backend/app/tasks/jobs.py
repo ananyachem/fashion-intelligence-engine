@@ -1,4 +1,5 @@
 """Celery task definitions."""
+
 from __future__ import annotations
 
 from app.database import SessionLocal, init_db

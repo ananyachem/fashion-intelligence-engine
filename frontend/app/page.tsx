@@ -8,11 +8,12 @@ import { useApi } from "@/lib/use-api";
 import { STAGE_STYLES } from "@/lib/utils";
 import Link from "next/link";
 
-function Stat({ label, value, sub }: { label: string; value: React.ReactNode; sub?: string }) {
+function Stat({ label, value, sub, help }: { label: string; value: React.ReactNode; sub?: string; help?: string }) {
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="flex flex-row items-start justify-between">
         <CardTitle>{label}</CardTitle>
+        {help && <span title={help} className="cursor-help text-xs text-muted">ⓘ</span>}
       </CardHeader>
       <CardContent>
         <div className="text-2xl font-semibold tracking-tight">{value}</div>
@@ -39,20 +40,43 @@ export default function OverviewPage() {
         <h1 className="text-xl font-semibold tracking-tight">Overview</h1>
         <p className="mt-0.5 text-sm text-muted">
           What is about to become popular — and what to design now.
-          {!o.ai_enabled && (
-            <span className="ml-2 text-amber-600">
-              (running in heuristic mode — set OPENAI_API_KEY for richer AI output)
+          {!o.ai_enabled && o.live_collectors && (
+            <span className="ml-2 text-emerald-600">
+              (live data + deterministic scoring)
             </span>
           )}
         </p>
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <Stat label="Total signals" value={o.total_signals.toLocaleString()} sub={`${o.normalized_signals} normalized`} />
-        <Stat label="Emerging trends" value={o.emerging_trends} sub="early + rising stage" />
-        <Stat label="Fastest category" value={o.top_categories[0]?.category ?? "—"} sub={`${o.top_categories[0]?.count ?? 0} signals`} />
-        <Stat label="Top aesthetic" value={<span className="capitalize">{o.top_aesthetic ?? "—"}</span>} />
-        <Stat label="Top color" value={<span className="capitalize">{o.top_color ?? "—"}</span>} />
+        <Stat
+          label="Total signals"
+          value={o.total_signals.toLocaleString()}
+          sub={`${o.normalized_signals} normalized`}
+          help="Raw data points from configured sources. Normalized = deduplicated signals."
+        />
+        <Stat
+          label="Emerging trends"
+          value={o.emerging_trends}
+          sub="early + rising stage"
+          help="Concepts with momentum (growth >20% and <35% market saturation)"
+        />
+        <Stat
+          label="Fastest category"
+          value={o.top_categories[0]?.category ?? "—"}
+          sub={`${o.top_categories[0]?.count ?? 0} signals`}
+          help="Product type with most signals (e.g., 'dress', 'top'). Excludes 'unknown'."
+        />
+        <Stat
+          label="Top aesthetic"
+          value={<span className="capitalize">{o.top_aesthetic ?? "—"}</span>}
+          help="Highest-scoring style/vibe detected (coquette, y2k, old money, etc.)"
+        />
+        <Stat
+          label="Top color"
+          value={<span className="capitalize">{o.top_color ?? "—"}</span>}
+          help="Highest-scoring color trend across all signals."
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">

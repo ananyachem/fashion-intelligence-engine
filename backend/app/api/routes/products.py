@@ -1,4 +1,5 @@
 """AI-generated product endpoints."""
+
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -34,4 +35,6 @@ def get_product(product_id: str, db: Session = Depends(get_db)):
 def generate(top_n: int = Query(15, ge=1, le=50), db: Session = Depends(get_db)):
     """(Re)generate product designs for the top opportunities."""
     generate_products(db, top_n=top_n)
-    return db.scalars(select(Product).order_by(Product.created_at.desc()).limit(top_n)).all()
+    return db.scalars(
+        select(Product).order_by(Product.created_at.desc()).limit(top_n)
+    ).all()

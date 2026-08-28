@@ -4,6 +4,7 @@ BEST OPPORTUNITY = HIGH GROWTH + LOW COMPETITION + EARLY STAGE.
 Opportunities are built primarily from *cluster* trends (the differentiator),
 enriched with the knowledge graph's strongest neighbors for missing attributes.
 """
+
 from __future__ import annotations
 
 import statistics
@@ -18,7 +19,9 @@ from app.models import (
     KnowledgeGraphNode,
     Opportunity,
     TrendScore,
+    TrendValidation,
 )
+from app.pipeline.demographics import audience_sentence, demographic_for
 from app.pipeline.knowledge_graph import neighbors
 from app.utils.logging import get_logger
 from app.utils.text import category_for_product
@@ -45,7 +48,9 @@ def _price_map(db: Session) -> dict[str, tuple[float, float]]:
     """Median observed marketplace price per category, when available."""
     prices: dict[str, list[float]] = defaultdict(list)
     rows = db.scalars(
-        select(FashionSignal).where(FashionSignal.platform.in_(["amazon", "aliexpress"]))
+        select(FashionSignal).where(
+            FashionSignal.platform.in_(["amazon", "aliexpress"])
+        )
     ).all()
     for sig in rows:
         price = (sig.raw_metadata or {}).get("price")
@@ -64,7 +69,9 @@ def _enrich_from_graph(db: Session, components: dict) -> dict:
     seed_name = components.get("aesthetic") or components.get("product_type")
     if not seed_name:
         return components
-    node = db.scalar(select(KnowledgeGraphNode).where(KnowledgeGraphNode.name == seed_name))
+    node = db.scalar(
+        select(KnowledgeGraphNode).where(KnowledgeGraphNode.name == seed_name)
+    )
     if not node:
         return components
     for nb in neighbors(db, node.id, limit=20):
@@ -95,21 +102,36 @@ def generate_opportunities(db: Session, top_n: int = 50) -> int:
 
     # Pull cluster trends + strong single-node product/aesthetic trends.
     clusters = db.scalars(
-        select(TrendScore).where(TrendScore.level == "cluster")
+        select(TrendScore)
+        .where(TrendScore.level == "cluster")
         .order_by(TrendScore.trend_score.desc())
     ).all()
     products = db.scalars(
-        select(TrendScore).where(TrendScore.level == "product")
-        .order_by(TrendScore.trend_score.desc()).limit(15)
+        select(TrendScore)
+        .where(TrendScore.level == "product")
+        .order_by(TrendScore.trend_score.desc())
+        .limit(15)
     ).all()
+
+    # Validation verdicts gate which trends are allowed to become opportunities.
+    validations = {
+        (v.level, v.label): v for v in db.scalars(select(TrendValidation)).all()
+    }
 
     db.execute(delete(Opportunity))
     db.flush()
 
     candidates: list[TrendScore] = list(clusters) + list(products)
     written = 0
+    skipped_noise = 0
     seen_titles: set[str] = set()
     for ts in candidates:
+        # Never surface unvalidated noise as a business opportunity.
+        val = validations.get((ts.level, ts.label))
+        if val and val.status == "noise":
+            skipped_noise += 1
+            continue
+
         components = _parse_components(ts)
         components = _enrich_from_graph(db, components)
         product_type = components.get("product_type")
@@ -124,46 +146,81 @@ def generate_opportunities(db: Session, top_n: int = 50) -> int:
         demand = ts.trend_score
         competition = round(1.0 - ts.inverse_competition_density, 4)
         stage_bonus = STAGE_BONUS.get(ts.trend_stage, 0.3)
-        opp_score = round(
-            0.45 * demand + 0.30 * (1 - competition) + 0.25 * stage_bonus, 4
+        # Validation acts as a multiplier: validated trends keep full score,
+        # emerging are lightly discounted, unconfirmed are heavily discounted.
+        val_factor = {"validated": 1.0, "emerging": 0.85, "unconfirmed": 0.55}.get(
+            val.status if val else "emerging", 0.85
         )
-        confidence = round(min(0.95, 0.4 + 0.5 * ts.mention_frequency + 0.1 * ts.cross_platform_presence), 2)
+        opp_score = round(
+            (0.45 * demand + 0.30 * (1 - competition) + 0.25 * stage_bonus)
+            * val_factor,
+            4,
+        )
+        base_conf = 0.4 + 0.5 * ts.mention_frequency + 0.1 * ts.cross_platform_presence
+        if val:
+            base_conf = 0.5 * base_conf + 0.5 * val.confidence
+        confidence = round(min(0.95, base_conf), 2)
 
-        lo, hi = price_overrides.get(category, PRICE_BANDS.get(category, PRICE_BANDS["unknown"]))
+        lo, hi = price_overrides.get(
+            category, PRICE_BANDS.get(category, PRICE_BANDS["unknown"])
+        )
 
-        db.add(Opportunity(
-            title=title,
-            product_type=product_type,
-            category=category,
-            aesthetic=components.get("aesthetic"),
-            primary_color=components.get("color"),
-            fabric=components.get("fabric"),
-            target_audience=_audience(components),
-            price_min=lo,
-            price_max=hi,
-            demand_score=round(demand, 4),
-            competition_score=competition,
-            trend_stage=ts.trend_stage,
-            estimated_time_to_peak_weeks=STAGE_TIME_TO_PEAK.get(ts.trend_stage, 4),
-            confidence_score=confidence,
-            opportunity_score=opp_score,
-            components=components,
-            rationale=_rationale(ts, competition),
-        ))
+        if val:
+            components = {
+                **components,
+                "_validation": {
+                    "status": val.status,
+                    "confidence": val.confidence,
+                    "corroborating_platforms": val.corroborating_platforms,
+                    "live_platforms": val.live_platforms,
+                    "live_ratio": val.live_ratio,
+                    "supporting_signals": val.supporting_signals,
+                    "reasons": val.reasons,
+                },
+            }
+
+        db.add(
+            Opportunity(
+                title=title,
+                product_type=product_type,
+                category=category,
+                aesthetic=components.get("aesthetic"),
+                primary_color=components.get("color"),
+                fabric=components.get("fabric"),
+                target_audience=_audience(components),
+                price_min=lo,
+                price_max=hi,
+                demand_score=round(demand, 4),
+                competition_score=competition,
+                trend_stage=ts.trend_stage,
+                estimated_time_to_peak_weeks=STAGE_TIME_TO_PEAK.get(ts.trend_stage, 4),
+                confidence_score=confidence,
+                opportunity_score=opp_score,
+                components=components,
+                rationale=_rationale(ts, competition),
+            )
+        )
         written += 1
 
     db.commit()
 
     # Keep only the top N by opportunity_score.
     keep = db.scalars(
-        select(Opportunity.id).order_by(Opportunity.opportunity_score.desc()).limit(top_n)
+        select(Opportunity.id)
+        .order_by(Opportunity.opportunity_score.desc())
+        .limit(top_n)
     ).all()
     if written > top_n:
         db.execute(delete(Opportunity).where(Opportunity.id.notin_(keep)))
         db.commit()
 
     final = min(written, top_n)
-    log.info("generated %d opportunities (kept top %d)", written, final)
+    log.info(
+        "generated %d opportunities (kept top %d, skipped %d noise)",
+        written,
+        final,
+        skipped_noise,
+    )
     return final
 
 
@@ -173,8 +230,12 @@ def _parse_components(ts: TrendScore) -> dict:
         # label like "coquette + dress + butter yellow" — classify each token
         for token in [t.strip() for t in ts.label.split("+")]:
             from app.utils.text import (
-                AESTHETICS, COLORS, FABRICS, PRODUCT_CATEGORY,
+                AESTHETICS,
+                COLORS,
+                FABRICS,
+                PRODUCT_CATEGORY,
             )
+
             if token in AESTHETICS:
                 comp["aesthetic"] = token
             elif token in COLORS:
@@ -192,10 +253,7 @@ def _parse_components(ts: TrendScore) -> dict:
 
 
 def _audience(components: dict) -> str:
-    aesthetic = components.get("aesthetic")
-    if aesthetic:
-        return f"Gen-Z & younger millennial women drawn to the {aesthetic} aesthetic"
-    return "Gen-Z & younger millennial women following emerging fashion trends"
+    return audience_sentence(components.get("aesthetic"))
 
 
 def _rationale(ts: TrendScore, competition: float) -> str:

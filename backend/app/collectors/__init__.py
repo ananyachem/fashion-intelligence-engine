@@ -1,4 +1,5 @@
 """Signal collection layer (Phase 1)."""
+
 from app.collectors.registry import (
     all_collectors,
     available_platforms,

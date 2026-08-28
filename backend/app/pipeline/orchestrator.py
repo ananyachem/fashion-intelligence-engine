@@ -10,6 +10,7 @@ Daily behaviour:
   7. Output product ideas
   8. Analyze competitors
 """
+
 from __future__ import annotations
 
 import time
@@ -24,6 +25,7 @@ from app.pipeline.normalize import normalize_signals
 from app.pipeline.opportunity_engine import generate_opportunities
 from app.pipeline.product_generator import generate_products
 from app.pipeline.trend_engine import compute_trends
+from app.pipeline.validation import validate_trends
 from app.utils.logging import get_logger
 
 log = get_logger("pipeline.orchestrator")
@@ -46,6 +48,7 @@ def run_full_pipeline(
     summary["attributes_extracted"] = extract_attributes(db)
     summary["graph"] = rebuild_graph(db)
     summary["trends_computed"] = compute_trends(db)
+    summary["trends_validated"] = validate_trends(db)
     summary["opportunities"] = generate_opportunities(db)
     summary["products"] = generate_products(db, top_n=generate_products_count)
     summary["competitors"] = analyze_competitors(db)

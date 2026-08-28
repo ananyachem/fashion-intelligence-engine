@@ -1,4 +1,5 @@
 """AI-generated product designs (Phase 7)."""
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -33,7 +34,11 @@ class Product(Base):
     shopify_description: Mapped[str | None] = mapped_column(Text)
     photoshoot_prompts: Mapped[list] = mapped_column(JSON, default=list)
 
-    source: Mapped[str] = mapped_column(String(20), default="heuristic")  # openai|heuristic
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    source: Mapped[str] = mapped_column(
+        String(20), default="heuristic"
+    )  # openai|heuristic
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, index=True
+    )
 
     opportunity: Mapped["Opportunity | None"] = relationship(back_populates="products")

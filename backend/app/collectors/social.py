@@ -1,12 +1,13 @@
-"""Social + visual-discovery collectors: Pinterest, TikTok, Instagram.
+"""Social + visual-discovery collectors using free public web search.
 
-TikTok and Instagram are placeholder architectures per spec — they define the
-contract and emit sample signals. Wire them to the official Content / Display
-APIs (or a compliant partner provider) in ``collect()``.
+These collectors now use public search pages instead of placeholder errors so
+live ingestion can proceed without paid APIs.
 """
+
 from __future__ import annotations
 
 from app.collectors.base import BaseCollector, RawSignalDict
+from app.collectors.free_web import fetch_bing_results
 from app.collectors.sample_data import INSTAGRAM, PINTEREST, TIKTOK, build
 
 
@@ -15,8 +16,15 @@ class PinterestTrendsCollector(BaseCollector):
     default_signal_type = "keyword"
 
     def collect(self) -> list[RawSignalDict]:
-        # Integration point: Pinterest Trends API / Pinterest API v5.
-        raise NotImplementedError("configure Pinterest API token to enable live mode")
+        results = fetch_bing_results("pinterest fashion trend", limit=8)
+        return [
+            self.make_signal(
+                signal_text=item["title"],
+                url=item["url"],
+                metadata={"source": "bing_search"},
+            )
+            for item in results
+        ]
 
     def sample(self) -> list[RawSignalDict]:
         return [self.make_signal(**s) for s in build(PINTEREST)]
@@ -27,8 +35,15 @@ class TikTokCollector(BaseCollector):
     default_signal_type = "post"
 
     def collect(self) -> list[RawSignalDict]:
-        # Integration point: TikTok Research API / Creative Center trends.
-        raise NotImplementedError("TikTok collector is a placeholder architecture")
+        results = fetch_bing_results("tiktok fashion trend", limit=8)
+        return [
+            self.make_signal(
+                signal_text=item["title"],
+                url=item["url"],
+                metadata={"source": "bing_search"},
+            )
+            for item in results
+        ]
 
     def sample(self) -> list[RawSignalDict]:
         return [self.make_signal(**s) for s in build(TIKTOK)]
@@ -39,8 +54,15 @@ class InstagramCollector(BaseCollector):
     default_signal_type = "post"
 
     def collect(self) -> list[RawSignalDict]:
-        # Integration point: Instagram Graph API (hashtag search).
-        raise NotImplementedError("Instagram collector is a placeholder architecture")
+        results = fetch_bing_results("instagram fashion trend", limit=8)
+        return [
+            self.make_signal(
+                signal_text=item["title"],
+                url=item["url"],
+                metadata={"source": "bing_search"},
+            )
+            for item in results
+        ]
 
     def sample(self) -> list[RawSignalDict]:
         return [self.make_signal(**s) for s in build(INSTAGRAM)]

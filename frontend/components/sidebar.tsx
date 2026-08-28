@@ -18,10 +18,11 @@ import { usePathname } from "next/navigation";
 const NAV = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
   { href: "/trends", label: "Trends", icon: TrendingUp },
+  { href: "/insights", label: "Insights", icon: Sparkles },
   { href: "/signals", label: "Signals", icon: Radio },
   { href: "/graph", label: "Knowledge Graph", icon: GitFork },
   { href: "/opportunities", label: "Opportunities", icon: Target },
-  { href: "/products", label: "Products", icon: Shirt },
+  { href: "/products", label: "Designs", icon: Shirt },
   { href: "/competitors", label: "Competitors", icon: Boxes },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
@@ -35,8 +36,8 @@ export function Sidebar() {
           <Sparkles className="h-4 w-4" />
         </div>
         <div className="leading-tight">
-          <div className="text-sm font-semibold">Fashion Intelligence</div>
-          <div className="text-[11px] text-muted">Trend Forecasting Engine</div>
+          <div className="text-sm font-semibold">dangocloset</div>
+          <div className="text-[11px] text-muted">Trend → Design Studio</div>
         </div>
       </div>
       <nav className="flex flex-col gap-0.5">

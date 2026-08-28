@@ -1,4 +1,5 @@
 """Fashion Knowledge Graph adjacency tables (Phase 4)."""
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -17,7 +18,15 @@ from app.database import Base
 from app.models.base import gen_uuid, utcnow
 
 # node_type values
-NODE_TYPES = ("color", "fabric", "style", "product_type", "aesthetic", "keyword", "pattern")
+NODE_TYPES = (
+    "color",
+    "fabric",
+    "style",
+    "product_type",
+    "aesthetic",
+    "keyword",
+    "pattern",
+)
 
 
 class KnowledgeGraphNode(Base):
@@ -29,7 +38,9 @@ class KnowledgeGraphNode(Base):
 
     mention_count: Mapped[int] = mapped_column(Integer, default=0)
     engagement_sum: Mapped[float] = mapped_column(Float, default=0.0)
-    first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    first_seen: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
     last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     __table_args__ = (UniqueConstraint("node_type", "name", name="uq_node_type_name"),)
@@ -39,12 +50,20 @@ class KnowledgeGraphEdge(Base):
     __tablename__ = "knowledge_graph_edges"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=gen_uuid)
-    source_id: Mapped[str] = mapped_column(ForeignKey("knowledge_graph_nodes.id"), index=True)
-    target_id: Mapped[str] = mapped_column(ForeignKey("knowledge_graph_nodes.id"), index=True)
+    source_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_graph_nodes.id"), index=True
+    )
+    target_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_graph_nodes.id"), index=True
+    )
 
     cooccurrence_count: Mapped[int] = mapped_column(Integer, default=0)
-    weight: Mapped[float] = mapped_column(Float, default=0.0)  # normalized 0..1 strength
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    weight: Mapped[float] = mapped_column(
+        Float, default=0.0
+    )  # normalized 0..1 strength
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
 
     source: Mapped["KnowledgeGraphNode"] = relationship(foreign_keys=[source_id])
     target: Mapped["KnowledgeGraphNode"] = relationship(foreign_keys=[target_id])

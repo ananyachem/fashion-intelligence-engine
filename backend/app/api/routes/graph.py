@@ -1,4 +1,5 @@
 """Knowledge graph endpoints (nodes, neighbors, full graph for visualization)."""
+
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -27,7 +28,9 @@ def list_nodes(
 
 
 @router.get("/nodes/{node_id}/neighbors")
-def node_neighbors(node_id: str, limit: int = Query(12, ge=1, le=50), db: Session = Depends(get_db)):
+def node_neighbors(
+    node_id: str, limit: int = Query(12, ge=1, le=50), db: Session = Depends(get_db)
+):
     node = db.get(KnowledgeGraphNode, node_id)
     if not node:
         raise HTTPException(404, "node not found")
@@ -64,12 +67,14 @@ def full_graph(
         if key in seen:
             continue
         seen.add(key)
-        edge_out.append({
-            "source": e.source_id,
-            "target": e.target_id,
-            "weight": e.weight,
-            "cooccurrence_count": e.cooccurrence_count,
-        })
+        edge_out.append(
+            {
+                "source": e.source_id,
+                "target": e.target_id,
+                "weight": e.weight,
+                "cooccurrence_count": e.cooccurrence_count,
+            }
+        )
 
     return {
         "nodes": [

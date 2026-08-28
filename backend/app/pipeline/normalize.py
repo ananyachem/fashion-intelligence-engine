@@ -1,4 +1,5 @@
 """Phase 2: normalize raw signals into unified, deduped FashionSignals."""
+
 from __future__ import annotations
 
 import math
@@ -77,19 +78,21 @@ def normalize_signals(db: Session) -> int:
         existing_hashes.add(chash)
 
         region = (raw.signal_metadata or {}).get("region", "global")
-        db.add(FashionSignal(
-            raw_signal_id=raw.id,
-            platform=raw.platform,
-            text=text,
-            category=_category(raw, text),
-            keywords=extract_keywords(text),
-            timestamp=raw.timestamp,
-            source_url=raw.url,
-            engagement_score=_engagement_score(raw.engagement_metrics),
-            region=region,
-            raw_metadata=raw.signal_metadata or {},
-            content_hash=chash,
-        ))
+        db.add(
+            FashionSignal(
+                raw_signal_id=raw.id,
+                platform=raw.platform,
+                text=text,
+                category=_category(raw, text),
+                keywords=extract_keywords(text),
+                timestamp=raw.timestamp,
+                source_url=raw.url,
+                engagement_score=_engagement_score(raw.engagement_metrics),
+                region=region,
+                raw_metadata=raw.signal_metadata or {},
+                content_hash=chash,
+            )
+        )
         created += 1
 
     db.commit()

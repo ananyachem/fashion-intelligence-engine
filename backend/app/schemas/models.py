@@ -1,8 +1,9 @@
 """Pydantic v2 schemas mapped from ORM models."""
+
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -60,6 +61,127 @@ class TrendOut(_ORM):
     computed_at: datetime
 
 
+class RegionInsightOut(_ORM):
+    region: str
+    signals: int
+    avg_engagement: float
+
+
+class GenderInsightOut(_ORM):
+    target_gender: str
+    signals: int
+    avg_engagement: float
+
+
+class TimeSeriesPointOut(_ORM):
+    period: str
+    signals: int
+    avg_engagement: float
+
+
+class DemographicSegmentOut(_ORM):
+    aesthetic: str
+    trend_score: float
+    trend_stage: str
+    age_range: str
+    age_bracket: str
+    gender: str
+    spend: str
+    platforms: list[str]
+    region_skew: list[str]
+    summary: str
+    by_age: list[dict[str, Any]]
+    by_gender: list[dict[str, Any]]
+    by_platform: list[dict[str, Any]]
+
+
+class DemographicBreakdownOut(BaseModel):
+    by_age: list[dict[str, Any]]
+    by_gender: list[dict[str, Any]]
+    by_platform: list[dict[str, Any]]
+    segments: list[DemographicSegmentOut]
+
+
+class DailyDropOut(BaseModel):
+    product_id: str
+    opportunity_id: str | None = None
+    name: str
+    title: str
+    aesthetic: str | None = None
+    primary_color: str | None = None
+    category: str | None = None
+    trend_stage: str
+    opportunity_score: float
+    estimated_time_to_peak_weeks: int
+    blank_product: str | None = None
+    print_method: str | None = None
+    print_placement: str | None = None
+    art_prompt: str | None = None
+    suggested_retail: float | None = None
+    profit_per_unit: float | None = None
+    margin: float | None = None
+    demographic: dict[str, Any]
+    shopify_description: str | None = None
+    instagram_caption: str | None = None
+    tiktok_hook: str | None = None
+
+
+class CollectorHealthOut(_ORM):
+    platform: str
+    provenance: str
+    live: bool
+    count: int
+    ok: bool
+    error: str | None = None
+    duration_ms: float
+    ran_at: datetime
+
+
+class TrendValidationOut(_ORM):
+    level: str
+    label: str
+    status: str
+    confidence: float
+    corroborating_platforms: int
+    live_platforms: int
+    supporting_signals: int
+    live_ratio: float
+    sustained: bool
+    reasons: list[str]
+    computed_at: datetime
+
+
+class OpportunityDecisionIn(BaseModel):
+    status: Literal["reviewed", "shortlisted", "approved", "rejected"]
+    notes: str | None = None
+
+
+class OpportunityDecisionOut(_ORM):
+    status: str
+    notes: str | None = None
+    converted_product_id: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class OpportunityEvidenceSignalOut(BaseModel):
+    id: str
+    platform: str
+    text: str
+    timestamp: datetime
+    engagement_score: float
+    provenance: str
+    source_url: str | None = None
+
+
+class OpportunityEvidenceOut(BaseModel):
+    opportunity_id: str
+    title: str
+    validation: dict[str, Any] | None = None
+    limitations: list[str]
+    signals: list[OpportunityEvidenceSignalOut]
+
+
 class OpportunityOut(_ORM):
     id: str
     title: str
@@ -79,6 +201,7 @@ class OpportunityOut(_ORM):
     opportunity_score: float
     components: dict[str, Any]
     rationale: str | None = None
+    decision: OpportunityDecisionOut | None = None
     created_at: datetime
 
 
@@ -135,6 +258,7 @@ class PipelineResult(BaseModel):
     attributes_extracted: int
     graph: dict[str, int]
     trends_computed: int
+    trends_validated: int | None = None
     opportunities: int
     products: int
     competitors: int

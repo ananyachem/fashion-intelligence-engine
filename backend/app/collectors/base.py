@@ -5,9 +5,11 @@ dicts matching the raw signal schema. Network access is optional: when
 ``settings.enable_live_collectors`` is false (or a fetch fails), collectors
 fall back to bundled sample signals so the whole pipeline is runnable offline.
 """
+
 from __future__ import annotations
 
 import abc
+import time
 from datetime import datetime, timezone
 from typing import Any
 
@@ -19,6 +21,12 @@ from app.utils.text import clean_text
 
 RawSignalDict = dict[str, Any]
 
+# Provenance values stamped onto every signal so downstream validation can tell
+# REAL live data apart from bundled sample data.
+PROVENANCE_LIVE = "live"
+PROVENANCE_FALLBACK = "fallback"  # live failed, sample substituted (non-strict)
+PROVENANCE_SAMPLE = "sample"  # live disabled, sample by design
+
 
 class BaseCollector(abc.ABC):
     """Contract: collect() -> clean() -> list[raw_signal dict]."""
@@ -29,28 +37,74 @@ class BaseCollector(abc.ABC):
 
     def __init__(self) -> None:
         self.log = get_logger(f"collector.{self.platform}")
+        #: populated by run(); a structured report of the last execution.
+        self.last_run: dict[str, Any] = {}
 
     # ------------------------------------------------------------------ #
     # Public API
     # ------------------------------------------------------------------ #
     def run(self) -> list[RawSignalDict]:
-        """Top-level entry: collect, then clean. Never raises — logs + falls back."""
-        try:
-            if settings.enable_live_collectors:
-                raw = self._collect_with_retry()
-            else:
-                self.log.info("live collectors disabled — using sample signals")
-                raw = self.sample()
-        except Exception as exc:  # noqa: BLE001 — collectors must be resilient
-            self.log.warning("live collection failed (%s) — falling back to samples", exc)
+        """Top-level entry: collect, then clean.
+
+        Never raises. Records a structured ``last_run`` report and stamps each
+        signal with its provenance (live / fallback / sample). In ``strict_live``
+        mode a failed live fetch returns NOTHING rather than silently swapping in
+        sample data.
+        """
+        started = time.perf_counter()
+        provenance = PROVENANCE_LIVE
+        error: str | None = None
+
+        if not settings.enable_live_collectors:
+            self.log.info("live collectors disabled — using sample signals")
             raw = self.sample()
+            provenance = PROVENANCE_SAMPLE
+        else:
+            try:
+                raw = self._collect_with_retry()
+                provenance = PROVENANCE_LIVE
+            except Exception as exc:  # noqa: BLE001 — collectors must be resilient
+                error = f"{type(exc).__name__}: {exc}"
+                if settings.strict_live:
+                    self.log.error(
+                        "live collection failed (%s) — STRICT, no fallback", error
+                    )
+                    raw = []
+                    provenance = PROVENANCE_FALLBACK
+                else:
+                    self.log.warning(
+                        "live collection failed (%s) — falling back to samples", error
+                    )
+                    raw = self.sample()
+                    provenance = PROVENANCE_FALLBACK
+
         cleaned = self.clean(raw)
-        self.log.info("produced %d raw signals", len(cleaned))
+        for item in cleaned:
+            item.setdefault("metadata", {})["_provenance"] = provenance
+
+        self.last_run = {
+            "platform": self.platform,
+            "provenance": provenance,
+            "live": provenance == PROVENANCE_LIVE,
+            "count": len(cleaned),
+            "ok": provenance != PROVENANCE_FALLBACK or bool(cleaned),
+            "error": error,
+            "duration_ms": round((time.perf_counter() - started) * 1000, 1),
+            "ran_at": datetime.now(timezone.utc).isoformat(),
+        }
+        self.log.info("produced %d raw signals (%s)", len(cleaned), provenance)
         return cleaned
 
-    @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10))
     def _collect_with_retry(self) -> list[RawSignalDict]:
-        return self.collect()
+        @retry(
+            stop=stop_after_attempt(settings.http_max_retries),
+            wait=wait_exponential(multiplier=1, min=1, max=10),
+            reraise=True,
+        )
+        def _attempt() -> list[RawSignalDict]:
+            return self.collect()
+
+        return _attempt()
 
     # ------------------------------------------------------------------ #
     # To implement
@@ -72,14 +126,16 @@ class BaseCollector(abc.ABC):
             text = clean_text(item.get("signal_text", ""))
             if not text:
                 continue
-            cleaned.append(self.make_signal(
-                signal_text=text,
-                signal_type=item.get("signal_type", self.default_signal_type),
-                url=item.get("url"),
-                engagement_metrics=item.get("engagement_metrics", {}),
-                metadata=item.get("metadata", {}),
-                timestamp=item.get("timestamp"),
-            ))
+            cleaned.append(
+                self.make_signal(
+                    signal_text=text,
+                    signal_type=item.get("signal_type", self.default_signal_type),
+                    url=item.get("url"),
+                    engagement_metrics=item.get("engagement_metrics", {}),
+                    metadata=item.get("metadata", {}),
+                    timestamp=item.get("timestamp"),
+                )
+            )
         return cleaned
 
     def make_signal(

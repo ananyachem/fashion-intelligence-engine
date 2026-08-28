@@ -1,0 +1,15 @@
+.DS_Store
+**/.DS_Store
+.claude/
+.pytest_cache/
+**/.pytest_cache/
+tmp/
+
+# Unrelated local work products kept outside this public project.
+output/
+tools/
+signalforge/
+RESUME_DRAFT.md
+FAQ.md
+FIXES_AND_ANSWERS.md
+TESTING_REPORT.md

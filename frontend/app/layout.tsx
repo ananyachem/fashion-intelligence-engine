@@ -4,8 +4,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Fashion Intelligence Engine",
-  description: "Predict emerging fashion trends and high-probability product opportunities.",
+  title: "dangocloset · Trend Studio",
+  description:
+    "Spot emerging fashion trends, pick who to target, and generate print-on-demand designs to drop on Shopify.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

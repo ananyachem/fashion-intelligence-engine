@@ -8,6 +8,7 @@ Every component is normalized to 0..1 before weighting. Scores are computed at
 product / color / fabric / aesthetic / style level, plus a combined *cluster*
 level built from the strongest co-occurring node pairs (the differentiator).
 """
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -130,38 +131,47 @@ def compute_trends(db: Session) -> int:
         inv_competition = 1.0 - (s.competition / max_comp)
         novelty = s.recent / (s.mentions or 1)
 
-        score = sum(WEIGHTS[k] * v for k, v in {
-            "engagement_velocity": engagement_velocity,
-            "growth_rate": growth_rate,
-            "search_interest": search_interest,
-            "cross_platform_presence": cross_platform,
-            "inverse_competition_density": inv_competition,
-        }.items())
+        score = sum(
+            WEIGHTS[k] * v
+            for k, v in {
+                "engagement_velocity": engagement_velocity,
+                "growth_rate": growth_rate,
+                "search_interest": search_interest,
+                "cross_platform_presence": cross_platform,
+                "inverse_competition_density": inv_competition,
+            }.items()
+        )
 
-        db.add(TrendScore(
-            node_id=node_ids.get((ntype, name)),
-            level=level,
-            label=name,
-            mention_frequency=round(s.mentions / max_mentions, 4),
-            growth_rate=round(growth_rate, 4),
-            engagement_velocity=round(engagement_velocity, 4),
-            search_interest=round(search_interest, 4),
-            cross_platform_presence=round(cross_platform, 4),
-            inverse_competition_density=round(inv_competition, 4),
-            novelty_score=round(novelty, 4),
-            trend_score=round(score, 4),
-            trend_stage=_stage(growth_rate, novelty, s.mentions, max_mentions),
-            computed_at=now,
-        ))
+        db.add(
+            TrendScore(
+                node_id=node_ids.get((ntype, name)),
+                level=level,
+                label=name,
+                mention_frequency=round(s.mentions / max_mentions, 4),
+                growth_rate=round(growth_rate, 4),
+                engagement_velocity=round(engagement_velocity, 4),
+                search_interest=round(search_interest, 4),
+                cross_platform_presence=round(cross_platform, 4),
+                inverse_competition_density=round(inv_competition, 4),
+                novelty_score=round(novelty, 4),
+                trend_score=round(score, 4),
+                trend_stage=_stage(growth_rate, novelty, s.mentions, max_mentions),
+                computed_at=now,
+            )
+        )
         written += 1
 
-    written += _compute_clusters(db, rows, stats, now, max_eng, max_mentions, total_platforms)
+    written += _compute_clusters(
+        db, rows, stats, now, max_eng, max_mentions, total_platforms
+    )
     db.commit()
     log.info("computed %d trend scores", written)
     return written
 
 
-def _compute_clusters(db, rows, stats, now, max_eng, max_mentions, total_platforms) -> int:
+def _compute_clusters(
+    db, rows, stats, now, max_eng, max_mentions, total_platforms
+) -> int:
     """Combined cluster trends — co-occurring (aesthetic, product, color) triples."""
     window = timedelta(days=7)
     cluster_stats: dict[str, NodeStats] = defaultdict(NodeStats)
@@ -201,22 +211,30 @@ def _compute_clusters(db, rows, stats, now, max_eng, max_mentions, total_platfor
         cross_platform = len(s.platforms) / total_platforms
         inv_competition = 1.0 - (s.competition / max_comp)
         novelty = s.recent / (s.mentions or 1)
-        score = (0.30 * engagement_velocity + 0.25 * growth_rate
-                 + 0.20 * cross_platform + 0.15 * cross_platform
-                 + 0.10 * inv_competition)
-        db.add(TrendScore(
-            node_id=None, level="cluster", label=label,
-            mention_frequency=round(s.mentions / max_mentions, 4),
-            growth_rate=round(growth_rate, 4),
-            engagement_velocity=round(engagement_velocity, 4),
-            search_interest=0.0,
-            cross_platform_presence=round(cross_platform, 4),
-            inverse_competition_density=round(inv_competition, 4),
-            novelty_score=round(novelty, 4),
-            trend_score=round(score, 4),
-            trend_stage=_stage(growth_rate, novelty, s.mentions, max_mentions),
-            computed_at=now,
-        ))
+        score = (
+            0.30 * engagement_velocity
+            + 0.25 * growth_rate
+            + 0.20 * cross_platform
+            + 0.15 * cross_platform
+            + 0.10 * inv_competition
+        )
+        db.add(
+            TrendScore(
+                node_id=None,
+                level="cluster",
+                label=label,
+                mention_frequency=round(s.mentions / max_mentions, 4),
+                growth_rate=round(growth_rate, 4),
+                engagement_velocity=round(engagement_velocity, 4),
+                search_interest=0.0,
+                cross_platform_presence=round(cross_platform, 4),
+                inverse_competition_density=round(inv_competition, 4),
+                novelty_score=round(novelty, 4),
+                trend_score=round(score, 4),
+                trend_stage=_stage(growth_rate, novelty, s.mentions, max_mentions),
+                computed_at=now,
+            )
+        )
         written += 1
     return written
 

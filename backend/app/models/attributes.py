@@ -1,4 +1,5 @@
 """AI-extracted structured fashion attributes (Phase 3)."""
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -35,8 +36,12 @@ class AIAttributes(Base):
     target_gender: Mapped[str | None] = mapped_column(String(20))
 
     confidence_score: Mapped[float] = mapped_column(Float, default=0.0)
-    source: Mapped[str] = mapped_column(String(20), default="heuristic")  # openai|heuristic
+    source: Mapped[str] = mapped_column(
+        String(20), default="heuristic"
+    )  # openai|heuristic
     raw: Mapped[dict] = mapped_column(JSON, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
 
     signal: Mapped["FashionSignal"] = relationship(back_populates="attributes")

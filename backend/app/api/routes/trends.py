@@ -1,4 +1,5 @@
 """Trend score endpoints."""
+
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query
@@ -14,7 +15,9 @@ router = APIRouter()
 
 @router.get("", response_model=list[TrendOut])
 def list_trends(
-    level: str | None = Query(None, description="product/color/fabric/aesthetic/style/cluster"),
+    level: str | None = Query(
+        None, description="product/color/fabric/aesthetic/style/cluster"
+    ),
     stage: str | None = Query(None, description="early/rising/peak/declining"),
     limit: int = Query(50, ge=1, le=300),
     db: Session = Depends(get_db),

@@ -1,7 +1,9 @@
 """Registry of all collectors — single place to add new data sources."""
+
 from __future__ import annotations
 
 from app.collectors.base import BaseCollector
+from app.collectors.google_news import GoogleNewsCollector
 from app.collectors.google_trends import GoogleTrendsCollector
 from app.collectors.marketplace import AliExpressCollector, AmazonFashionCollector
 from app.collectors.news import FashionNewsCollector
@@ -18,6 +20,7 @@ COLLECTOR_CLASSES: list[type[BaseCollector]] = [
     PinterestTrendsCollector,
     RedditCollector,
     FashionNewsCollector,
+    GoogleNewsCollector,
     AmazonFashionCollector,
     AliExpressCollector,
     TikTokCollector,

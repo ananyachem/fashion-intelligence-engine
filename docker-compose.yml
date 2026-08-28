@@ -29,6 +29,15 @@ services:
       CELERY_RESULT_BACKEND: redis://redis:6379/2
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ENABLE_LIVE_COLLECTORS: ${ENABLE_LIVE_COLLECTORS:-false}
+      STRICT_LIVE: ${STRICT_LIVE:-false}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      REDDIT_USER_AGENT: ${REDDIT_USER_AGENT:-dangocloset-trend-engine/1.0}
+      REDDIT_CLIENT_ID: ${REDDIT_CLIENT_ID:-}
+      REDDIT_CLIENT_SECRET: ${REDDIT_CLIENT_SECRET:-}
+      REDDIT_USERNAME: ${REDDIT_USERNAME:-}
+      REDDIT_PASSWORD: ${REDDIT_PASSWORD:-}
     ports:
       - "8000:8000"
     depends_on:
@@ -36,6 +45,11 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/ready').read()\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   worker:
     build: ./backend
@@ -45,6 +59,8 @@ services:
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ENABLE_LIVE_COLLECTORS: ${ENABLE_LIVE_COLLECTORS:-false}
+      STRICT_LIVE: ${STRICT_LIVE:-false}
     depends_on:
       - backend
       - redis
@@ -65,7 +81,8 @@ services:
     ports:
       - "3000:3000"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   pgdata:
